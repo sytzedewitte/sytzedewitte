@@ -1,0 +1,83 @@
+#!/bin/bash
+# Take a screenshot of a booted iOS Simulator, named after device, OS and timestamp.
+#
+# Usage:
+#   ss                 screenshot every booted device (usually just one)
+#   ss "iphone 17"     only the booted device whose name (or UDID) contains this
+#   ss ipad            case-insensitive, partial match is enough
+#   ss -l              list booted devices
+#   ss -h              show this help
+#
+# Filename: iPhone17Pro-iOS26.5_2026-09-21_13-00-12.png
+# Output directory defaults to ~/Desktop/simulator-screenshots,
+# override with SIMULATOR_SCREENSHOT_DIR.
+
+set -euo pipefail
+
+SCREENSHOT_DIR="${SIMULATOR_SCREENSHOT_DIR:-$HOME/Desktop/simulator-screenshots}"
+FILTER="${1:-}"
+
+usage() { sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'; }
+
+case "$FILTER" in
+  -h|--help) usage; exit 0 ;;
+  -l|--list) LIST_ONLY=1; FILTER="" ;;
+  -*)        echo "❌ Unknown option: $FILTER" >&2; usage >&2; exit 1 ;;
+  *)         LIST_ONLY=0 ;;
+esac
+
+# Lines: <udid>\t<compact name>\t<readable name>
+booted_devices() {
+  xcrun simctl list devices booted -j | python3 -c '
+import json, re, sys
+data = json.load(sys.stdin)["devices"]
+for runtime, devices in data.items():
+    # com.apple.CoreSimulator.SimRuntime.iOS-26-5 -> iOS26.5
+    os_name = runtime.rsplit(".", 1)[-1]
+    os_name = re.sub(r"^([A-Za-z]+)-(\d+)-(\d+)$", r"\1\2.\3", os_name)
+    for d in devices:
+        if d["state"] != "Booted":
+            continue
+        compact = re.sub(r"[^A-Za-z0-9]", "", d["name"]) + "-" + os_name
+        label = d["name"] + " (" + os_name + ")"
+        print("\t".join([d["udid"], compact, label]))
+'
+}
+
+DEVICES=$(booted_devices)
+
+if [[ -z "$DEVICES" ]]; then
+  echo "❌ No booted simulator found." >&2
+  exit 1
+fi
+
+if [[ -n "$FILTER" ]]; then
+  MATCHED=$(grep -i -- "$FILTER" <<< "$DEVICES" || true)
+  if [[ -z "$MATCHED" ]]; then
+    echo "❌ No booted simulator matches '$FILTER'. Booted devices:" >&2
+    cut -f3 <<< "$DEVICES" | sed 's/^/   📱 /' >&2
+    exit 1
+  fi
+  DEVICES="$MATCHED"
+fi
+
+if [[ $LIST_ONLY -eq 1 ]]; then
+  cut -f3 <<< "$DEVICES" | sed 's/^/📱 /'
+  exit 0
+fi
+
+mkdir -p "$SCREENSHOT_DIR"
+TIMESTAMP=$(date +"%Y-%m-%d_%H-%M-%S")
+
+while IFS=$'\t' read -r UDID COMPACT LABEL; do
+  FILE="$SCREENSHOT_DIR/${COMPACT}_${TIMESTAMP}.png"
+  if xcrun simctl io "$UDID" screenshot "$FILE" >/dev/null 2>&1; then
+    echo "📱 $LABEL"
+    echo "📸 $FILE"
+  else
+    echo "❌ Screenshot failed for $LABEL" >&2
+    exit 1
+  fi
+done <<< "$DEVICES"
+
+echo "📁 $SCREENSHOT_DIR"
