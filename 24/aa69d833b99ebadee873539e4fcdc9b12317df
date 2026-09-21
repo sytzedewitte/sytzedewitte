@@ -1,0 +1,23 @@
+dotfiles/bin/simulator-screenshot
+  s_5365dc0be70e27::t_d51ef29022bdba 1-83
+dotfiles/install.sh
+  s_5365dc0be70e27::t_d5d43379f3500c 1-47
+dotfiles/README.md
+  s_5365dc0be70e27::t_83820c78946dd7 1-33
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "24aa69d833b99ebadee873539e4fcdc9b12317df",
+  "prompts": {},
+  "sessions": {
+    "s_5365dc0be70e27": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "cc13589a-cfae-4608-81b8-898c3edae8ee",
+        "model": "claude-fable-5-1"
+      },
+      "human_author": "Sytze de Witte <sytze.dewitte@zonneplan.nl>"
+    }
+  }
+}
